@@ -1,0 +1,45 @@
+# Minimal Supabase CLI config for local development (`supabase start`).
+project_id = "music-box"
+
+[api]
+port = 54321
+schemas = ["public", "graphql_public"]
+
+[db]
+major_version = 17
+port = 54322
+
+[auth]
+additional_redirect_urls = [
+  "musicbox://app/join",
+  "musicbox://app/login-callback",
+  "http://localhost:3000/login-callback",
+]
+enable_signup = true
+site_url = "musicbox://app/login-callback"
+
+# Prototype: email + password only, and no confirmation email, so a new
+# account is signed in straight away. Turn this back on before real users.
+[auth.email]
+enable_signup = true
+enable_confirmations = false
+# Same as the hosted project's defaults (config push sends these too).
+max_frequency = "1m0s"
+otp_length = 8
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+[storage]
+file_size_limit = "50MiB" # library uploads (same limit as the app)
+
+[storage.vector]
+enabled = false
+
+[functions.device-sync]
+# The box authenticates with serial + secret, not with a user JWT.
+verify_jwt = false
+
+[functions.send-invitation]
+verify_jwt = true

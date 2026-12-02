@@ -1,0 +1,3 @@
+tags:
+  screenshots:
+    skip: "Documentation screenshots. Regenerate with: flutter test --run-skipped --tags screenshots --update-goldens"

@@ -1,0 +1,41 @@
+# Music Box sandbox: virtual boxes next to the local Supabase stack.
+#
+#   supabase start                       # Postgres, Auth, Storage, Functions (Docker)
+#   docker compose -f sandbox/compose.yaml up --build
+#
+# The boxes join the Supabase CLI's Docker network and reach its API gateway
+# at http://supabase_kong_music-box:8000 (the same server the app reaches at
+# http://127.0.0.1:54321, or http://10.0.2.2:54321 from the Android emulator).
+# See sandbox/README.md.
+
+name: music-box-sandbox
+
+x-box: &box
+  build: ./box
+  restart: unless-stopped
+  networks: [supabase]
+  environment: &box-env
+    CLOUD_URL: http://supabase_kong_music-box:8000
+    SYNC_INTERVAL_SECONDS: "10"
+    # Short on purpose so expiry can be watched; the real rule is 86400 (24 h).
+    MESSAGE_LIFETIME_SECONDS: ${MESSAGE_LIFETIME_SECONDS:-120}
+    PLAYBACK_SPEED: "1"
+
+services:
+  # The box registered in supabase/seed.sql (claim code CLAIM-1234).
+  box:
+    <<: *box
+    environment:
+      <<: *box-env
+      SERIAL: MB-4F21
+      CLAIM_CODE: CLAIM-1234
+    ports: ["8080:8080"]
+    volumes: [box-data:/data]
+
+networks:
+  supabase:
+    name: supabase_network_music-box
+    external: true
+
+volumes:
+  box-data:

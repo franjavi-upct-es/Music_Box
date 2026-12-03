@@ -66,3 +66,7 @@ service-account*.json
 .claude/
 android/build/reports/
 android/app/src/main/kotlin/com/example/music_box/MainActivity.kt
+# Written by sandbox/server.sh (laptop server address changes per network)
+config/supabase_lan.json
+config/supabase_tunnel.json
+config/supabase_emulator.json

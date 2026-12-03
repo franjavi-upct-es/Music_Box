@@ -72,6 +72,15 @@
 	<!-- Set up the box over Bluetooth -->
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Music Box uses Bluetooth to find your box and connect it to Wi-Fi.</string>
+	<!-- Demo server on a laptop in the same Wi-Fi (sandbox/server.sh) -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Music Box connects to the family's Music Box server on this Wi-Fi network.</string>
+	<!-- Plain HTTP only to local addresses (the laptop server); internet stays HTTPS-only -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<!-- Register NFC cards by holding them to the iPhone -->
 	<key>NFCReaderUsageDescription</key>
 	<string>Music Box reads NFC cards so you can choose what each card plays on the box.</string>

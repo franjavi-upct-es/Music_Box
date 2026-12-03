@@ -8,9 +8,7 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/controls.dart';
 import '../../data/backend/backend.dart';
-import '../../data/remote_sync.dart';
-import '../../data/stores.dart';
-import 'join_screen.dart';
+import 'auth_callback_screen.dart';
 import 'onboarding_widgets.dart';
 
 /// Sign in with an existing account (backend mode).
@@ -43,16 +41,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     });
     try {
       await ref.read(backendProvider).signIn(email: _email.text.trim(), password: _password.text);
-      await afterAuthentication(ref, displayName: _email.text.trim().split('@').first);
       if (!mounted) return;
-      final hasFamily = ref.read(remoteSyncProvider);
-      if (hasFamily) {
-        ref.read(sessionProvider.notifier).signIn();
-        context.go(AppRoutes.home);
-      } else {
-        // Account without a family yet: continue the setup.
-        context.go(AppRoutes.onboardingProfile);
-      }
+      // Home for an existing family; an account without one continues the
+      // setup with the name it was created with.
+      await finishSignIn(context, ref);
     } on Object catch (e) {
       setState(() => _error = e.toString());
     } finally {

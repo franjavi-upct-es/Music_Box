@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -45,10 +46,20 @@ class SupabaseBackend extends Backend {
   @override
   String? get currentUserEmail => client.auth.currentUser?.email;
 
+  /// The server didn't answer: with the laptop as the server, it's usually
+  /// switched off, asleep, or on another network than the phone.
+  static const unreachable =
+      'Couldn’t reach the Music Box server. Check that it’s running and that '
+      'this phone is on the same network, then try again.';
+
   /// Turns server errors into sentences people can act on.
   Future<T> _guard<T>(Future<T> Function() run) async {
     try {
       return await run();
+    } on AuthRetryableFetchException {
+      throw const BackendException(unreachable);
+    } on http.ClientException {
+      throw const BackendException(unreachable);
     } on AuthException catch (e) {
       throw BackendException(switch (e.message) {
         final m when m.contains('Invalid login') => 'Wrong email or password.',
@@ -75,7 +86,7 @@ class SupabaseBackend extends Backend {
         final m when m.contains('invalid_claim_code') =>
           'This box couldn’t be verified. Restart it and try again.',
         final m when m.contains('already_claimed') =>
-          'This box is already linked to another family.',
+          'This box belongs to another family. They need to remove it from their app first.',
         final m when m.contains('invitation_email_mismatch') =>
           'This invitation was sent to a different email address.',
         final m when m.contains('invitation_not_found') =>
@@ -427,6 +438,27 @@ class SupabaseBackend extends Backend {
     required FamilyMessage message,
     String? localAudioPath,
   }) => _guard(() async {
+    // New messages get their id on the phone, so a UUID alone doesn't mean
+    // the row exists: only a draft saved earlier is already on the server.
+    final existing = Mappers.isUuid(message.id)
+        ? await client.from('messages').select('id').eq('id', message.id).maybeSingle()
+        : null;
+    if (existing != null) {
+      // Its audio is already stored, and after creation the database only
+      // lets the app change these columns (supabase/migrations/…_permissions).
+      final row = Mappers.messageRow(familyId, message);
+      final saved = await client
+          .from('messages')
+          .update({
+            for (final k in const ['title', 'description', 'status', 'scheduled_for']) k: row[k],
+            'nfc_card_id': row['nfc_card_id'],
+          })
+          .eq('id', message.id)
+          .select()
+          .single();
+      return Mappers.message(saved);
+    }
+
     String? path;
     if (localAudioPath != null) {
       path =
@@ -440,15 +472,11 @@ class SupabaseBackend extends Backend {
             fileOptions: const FileOptions(contentType: 'audio/mp4'),
           );
     }
-    final row = Mappers.messageRow(familyId, message, audioPath: path);
-    final saved = Mappers.isUuid(message.id)
-        ? await client
-              .from('messages')
-              .update(row)
-              .eq('id', message.id)
-              .select()
-              .single()
-        : await client.from('messages').insert(row).select().single();
+    final saved = await client
+        .from('messages')
+        .insert(Mappers.messageRow(familyId, message, audioPath: path))
+        .select()
+        .single();
     return Mappers.message(saved);
   });
 

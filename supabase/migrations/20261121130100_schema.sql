@@ -38,7 +38,7 @@ create type public.playback_order as enum ('in_order', 'shuffle', 'repeat');
 
 -- ------------------------------------------------------------- families --
 create table public.families (
-    id uuid primary key default gen_random_uuid (),
+    id uuid primary key default gen_random_uuid(),
     name text not null,
     created_by uuid not null references auth.users (id),
     created_at timestamptz not null default now()
@@ -82,7 +82,7 @@ create table public.device_registry (
 );
 
 create table public.devices (
-    id uuid primary key default gen_random_uuid (),
+    id uuid primary key default gen_random_uuid(),
     family_id uuid not null references public.families (id) on delete cascade,
     profile_id uuid references public.elderly_profiles (id) on delete set null,
     serial text not null unique references public.device_registry (serial),
@@ -107,10 +107,10 @@ create table public.device_secrets (
 
 -- ------------------------------------------------------------ messages --
 create table public.messages (
-    id uuid primary key default gen_random_uuid (),
+    id uuid primary key default gen_random_uuid(),
     family_id uuid not null references public.families (id) on delete cascade,
     device_id uuid not null references public.devices (id) on delete cascade,
-    sender_id uuid not null default auth.uid () references auth.users (id),
+    sender_id uuid not null default auth.uid() references auth.users (id),
     sender_name text not null default '',
     title text not null check (length(trim(title)) > 0),
     description text not null default '',
@@ -126,13 +126,15 @@ create table public.messages (
     played_at timestamptz
 );
 
-create index messages_device_idx on public.messages (device_id, created_at desc);
+create index messages_device_idx on public.messages (
+    device_id, created_at desc
+);
 
 create index messages_family_idx on public.messages (family_id);
 
 -- ------------------------------------------------------------- library --
 create table public.audio_items (
-    id uuid primary key default gen_random_uuid (),
+    id uuid primary key default gen_random_uuid(),
     family_id uuid not null references public.families (id) on delete cascade,
     title text not null check (length(trim(title)) > 0),
     artist text not null default '',
@@ -141,7 +143,7 @@ create table public.audio_items (
     duration_ms integer not null check (duration_ms > 0),
     audio_path text,
     description text not null default '',
-    added_by uuid default auth.uid () references auth.users (id),
+    added_by uuid default auth.uid() references auth.users (id),
     created_at timestamptz not null default now()
 );
 
@@ -158,7 +160,7 @@ create table public.device_audio (
 );
 
 create table public.playlists (
-    id uuid primary key default gen_random_uuid (),
+    id uuid primary key default gen_random_uuid(),
     family_id uuid not null references public.families (id) on delete cascade,
     name text not null check (length(trim(name)) > 0),
     mood text not null default 'morning',
@@ -166,7 +168,9 @@ create table public.playlists (
 );
 
 create table public.playlist_items (
-    playlist_id uuid not null references public.playlists (id) on delete cascade,
+    playlist_id uuid not null references public.playlists (
+        id
+    ) on delete cascade,
     audio_id uuid not null references public.audio_items (id) on delete cascade,
     position integer not null default 0,
     primary key (playlist_id, audio_id)
@@ -198,7 +202,7 @@ create index routines_device_idx on public.routines (device_id);
 
 -- --------------------------------------------------- cards, dial, settings --
 create table public.nfc_cards (
-    id uuid primary key default gen_random_uuid (),
+    id uuid primary key default gen_random_uuid(),
     family_id uuid not null references public.families (id) on delete cascade,
     device_id uuid not null references public.devices (id) on delete cascade,
     uid text not null,
@@ -233,10 +237,14 @@ create table public.dial_positions (
 
 create table public.box_settings (
     device_id uuid primary key references public.devices (id) on delete cascade,
-    max_volume smallint not null default 70 check (max_volume between 30 and 100),
+    max_volume smallint not null default 70 check (
+        max_volume between 30 and 100
+    ),
     spoken_hints boolean not null default true,
     quiet_hours boolean not null default true,
-    quiet_from smallint not null default 1320 check (quiet_from between 0 and 1439),
+    quiet_from smallint not null default 1320 check (
+        quiet_from between 0 and 1439
+    ),
     quiet_to smallint not null default 480 check (quiet_to between 0 and 1439),
     playback_order public.playback_order not null default 'in_order',
     missed_policy public.missed_policy not null default 'skip',
@@ -267,9 +275,11 @@ create table public.invitations (
     accepted_at timestamptz
 );
 
-create unique index invitations_open_email_idx on public.invitations (family_id, lower(email))
+create unique index invitations_open_email_idx on public.invitations (
+    family_id, lower(email)
+)
 where
-    accepted_at is null;
+accepted_at is null;
 
 -- Audit trail of what the box reports (heartbeats, plays, card reads).
 create table public.device_events (
@@ -280,7 +290,9 @@ create table public.device_events (
     created_at timestamptz not null default now()
 );
 
-create index device_events_device_idx on public.device_events (device_id, created_at desc);
+create index device_events_device_idx on public.device_events (
+    device_id, created_at desc
+);
 
 -- ------------------------------------------------------------- triggers --
 create function public.touch_updated_at() returns trigger language plpgsql as $$

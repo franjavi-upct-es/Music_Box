@@ -82,6 +82,11 @@ class PairingController extends Notifier<PairingState> {
   CloudCredentials? _cloud;
   MusicBoxDevice? _existing;
 
+  /// The box has no server credentials: a new box, or one of this family's
+  /// boxes after a factory reset. It is claimed (again) and gets a secret;
+  /// a box that still has its credentials only gets new Wi-Fi details.
+  bool get _needsLink => !(state.selected?.claimed ?? false);
+
   @override
   PairingState build() {
     _service = ref.read(provisioningServiceProvider);
@@ -172,7 +177,7 @@ class PairingController extends Notifier<PairingState> {
           'The box couldn’t find any Wi-Fi networks. Move it closer to the router and try again.',
         );
       }
-      if (_existing == null && _cloud?.serial != identity.serial) await _claim(identity);
+      if (_needsLink && _cloud?.serial != identity.serial) await _claim(identity);
       if (!ref.mounted) return;
       _identity = identity;
       state = state.copyWith(phase: PairingPhase.wifi, networks: uniqueNetworks.values.toList());
@@ -215,7 +220,7 @@ class PairingController extends Notifier<PairingState> {
       name: profile.boxName,
     );
     _cloud = CloudCredentials(
-      apiUrl: '${AppConfig.supabaseUrl}/functions/v1/device-sync',
+      apiUrl: '${AppConfig.boxServerUrl}/functions/v1/device-sync',
       serial: identity.serial,
       deviceSecret: claim.deviceSecret,
     );
@@ -229,7 +234,7 @@ class PairingController extends Notifier<PairingState> {
       step: ProvisioningStep.sendingCredentials,
       clearError: true,
     );
-    final credentials = _identity?.serial == _cloud?.serial && _existing == null ? _cloud : null;
+    final credentials = _needsLink && _identity?.serial == _cloud?.serial ? _cloud : null;
     _provision = _service
         .provision(ssid: ssid, password: password, cloud: credentials)
         .listen(

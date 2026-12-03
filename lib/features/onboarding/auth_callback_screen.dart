@@ -11,10 +11,10 @@ import '../../data/stores.dart';
 import 'join_screen.dart';
 import 'onboarding_widgets.dart';
 
-/// After a sign-in that arrived through a link rather than the email form:
-/// accept a pending invitation, load the family, then open Home (existing
-/// family) or the profile step (new account).
-Future<void> finishLinkSignIn(BuildContext context, WidgetRef ref) async {
+/// After any sign-in (the email form, or a link back into the app): accept a
+/// pending invitation, load the family, then open Home (existing family) or
+/// the profile step (account without a family yet).
+Future<void> finishSignIn(BuildContext context, WidgetRef ref) async {
   final backend = ref.read(backendProvider);
   final email = backend.currentUserEmail ?? '';
   final name = backend.currentUserName ?? (email.contains('@') ? email.split('@').first : 'Me');
@@ -68,7 +68,7 @@ class _AuthCallbackScreenState extends ConsumerState<AuthCallbackScreen> {
               'sign in with your email and password.',
         );
       }
-      await finishLinkSignIn(context, ref);
+      await finishSignIn(context, ref);
     } on Object catch (e) {
       if (mounted) setState(() => _error = e.toString());
     }

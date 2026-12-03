@@ -5,15 +5,24 @@ Mobile app for the relatives and carers of the **Interactive Nostalgia & Well-be
 - **Stack:** Flutter 3.50 · Riverpod 3 · go_router · Material 3 (`material_ui`)
 - **UI language:** English only
 - **Launch** — The app opens on Home. Fresh installs use the microphone, Bluetooth and NFC on supported phones without an account. Test fixtures are used by automated tests.
-- **Data** — Imported audio, voice drafts, routines, NFC cards and device settings are saved on the phone. A configured Supabase build can reopen an existing signed-in family and use cloud sync.
+- **Data** — Imported audio, voice drafts, routines, NFC cards and device settings are saved on the phone. A build configured with a server opens on Welcome, where people create an account or sign in with email and password, and then syncs their family through it.
 - **Music on the box:** the family uploads their own recordings and music files; the box downloads them and plays offline. (Spotify and Apple Music don't allow copying songs to other devices.)
-- **Backend:** `supabase/` (migrations with RLS, box API, Edge Functions). Setup guide in **[docs/SETUP.md](docs/SETUP.md)**; firmware contract in **[docs/BOX_API.md](docs/BOX_API.md)**.
+- **Backend:** `supabase/` (migrations with RLS, box API, Edge Functions). Setup guide in **[docs/SETUP.md](docs/SETUP.md)**; firmware contract in **[docs/BOX_API.md](docs/BOX_API.md)**. How app, box and server connect (Bluetooth vs Wi-Fi, what a demo network needs): **[docs/CONNECTIVITY.md](docs/CONNECTIVITY.md)**.
 
 ```bash
 flutter pub get
 flutter run                                   # open the local workspace
 flutter test                                  # includes the phone and text-size layout audit
-cd supabase/tests && npm install && npm test  # 22 database tests
+cd supabase/tests && npm install && npm test  # 25 database tests
+
+# The laptop as the server (Supabase in Docker, email + password login),
+# with the phone and box you have (`make` lists everything):
+make run PHONE=emulator BOX=sim               # Android emulator + virtual box
+make run PHONE=android  BOX=real              # Android phone by USB + ESP32 over Bluetooth
+make run PHONE=iphone   BOX=sim               # iPhone (built on Linux) + virtual box
+make which PHONE=… BOX=…                      # what it would use, without running anything
+make test                                     # analyzer + Flutter + database tests
+make down                                     # shut the server down, data is kept
 
 # To reopen a stored Supabase session:
 flutter run --dart-define=SUPABASE_URL=https://<ref>.supabase.co \

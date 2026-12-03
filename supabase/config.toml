@@ -17,6 +17,8 @@ additional_redirect_urls = [
 ]
 enable_signup = true
 site_url = "musicbox://app/login-callback"
+# Same rule as the app's Create account form.
+minimum_password_length = 8
 
 # Prototype: email + password only, and no confirmation email, so a new
 # account is signed in straight away. Turn this back on before real users.

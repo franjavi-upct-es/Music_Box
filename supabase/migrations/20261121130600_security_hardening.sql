@@ -19,7 +19,10 @@
 -- ----------------------------------------------------------- 1. search_path --
 alter function public.hash_secret(text) set search_path = public;
 
-alter function public.rule_for(public.member_role, public.permission_action) set search_path = public;
+alter function public.rule_for(
+    public.member_role, public.permission_action
+) set search_path
+= public;
 
 alter function public.try_uuid(text) set search_path = public;
 
@@ -31,32 +34,32 @@ alter function public.nfc_cards_normalize() set search_path = public;
 
 -- ------------------------------------------------- 2. box API: server only --
 revoke
-execute on function public.device_sync (text, text)
+execute on function public.device_sync(text, text)
 from public, anon, authenticated;
 
 revoke
-execute on function public.device_report (text, text, jsonb)
+execute on function public.device_report(text, text, jsonb)
 from public, anon, authenticated;
 
 grant
-execute on function public.device_sync (text, text) to service_role;
+execute on function public.device_sync(text, text) to service_role;
 
 grant
-execute on function public.device_report (text, text, jsonb) to service_role;
+execute on function public.device_report(text, text, jsonb) to service_role;
 
 -- --------------------------------------------- 3. trigger functions: no RPC --
 revoke
-execute on function public.keep_one_admin ()
+execute on function public.keep_one_admin()
 from public, anon, authenticated;
 
 revoke
-execute on function public.message_initial_status ()
+execute on function public.message_initial_status()
 from public, anon, authenticated;
 
 revoke
-execute on function public.touch_updated_at ()
+execute on function public.touch_updated_at()
 from public, anon, authenticated;
 
 revoke
-execute on function public.nfc_cards_normalize ()
+execute on function public.nfc_cards_normalize()
 from public, anon, authenticated;

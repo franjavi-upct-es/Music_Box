@@ -18,22 +18,27 @@ Future<void> main() async {
   runApp(UncontrolledProviderScope(container: container, child: const MusicBoxApp()));
 }
 
+/// A build with a server (`--dart-define-from-file=config/supabase_*.json`)
+/// always opens the cloud workspace: Home when the stored session has a
+/// family, otherwise Welcome, where people sign in or create an account with
+/// email and password. Builds without a server open the local workspace.
 Future<ProviderContainer> _openWorkspace() async {
   if (AppConfig.hasBackend) {
     await Supabase.initialize(url: AppConfig.supabaseUrl, publishableKey: AppConfig.supabaseKey);
     final backend = SupabaseBackend(Supabase.instance.client);
+    final cloud = ProviderContainer(overrides: [backendProvider.overrideWithValue(backend)]);
     if (backend.hasSession) {
-      final cloud = ProviderContainer(overrides: [backendProvider.overrideWithValue(backend)]);
       try {
         if (await cloud.read(remoteSyncProvider.notifier).load().timeout(const Duration(seconds: 10))) {
           cloud.read(sessionProvider.notifier).completeOnboarding();
-          return cloud;
         }
       } on Object catch (error) {
-        debugPrint('Could not open the cloud workspace: ${error.runtimeType}');
+        // Server unreachable (laptop off, other network…): Welcome lets them
+        // sign in again once it's back.
+        debugPrint('Could not load the cloud workspace: ${error.runtimeType}');
       }
-      cloud.dispose();
     }
+    return cloud;
   }
   final local = ProviderContainer();
   await openLocalWorkspace(local);

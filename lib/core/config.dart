@@ -18,6 +18,13 @@ abstract final class AppConfig {
 
   static bool get hasBackend => supabaseUrl.isNotEmpty && supabaseKey.isNotEmpty;
 
+  /// The server address as the box sees it, sent to the box during setup.
+  /// Usually the same as [supabaseUrl], but not when the phone reaches the
+  /// server differently from the box: the Android emulator (10.0.2.2), an SSH
+  /// tunnel or `adb reverse` (127.0.0.1). sandbox/server.sh writes the
+  /// laptop's Wi-Fi address here.
+  static const boxServerUrl = String.fromEnvironment('BOX_SERVER_URL', defaultValue: supabaseUrl);
+
   /// Deep link used in invitation emails (configure the same in Supabase Auth).
   static const inviteLink = 'musicbox://app/join';
 

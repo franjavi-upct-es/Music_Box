@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-# Builds the iPhone app on Linux (no Xcode) with the values in
-# config/supabase_live.json and installs it on the iPhone connected by USB.
+# Builds the iPhone app on Linux (no Xcode) with the values in a config file
+# (default config/supabase_live.json) and installs it on the iPhone connected
+# by USB. Extra KEY=VALUE arguments become dart-defines too.
 #
 #   tool/install_ios.sh            # build + install
 #   tool/install_ios.sh --no-install
+#   CONFIG=config/supabase_lan.json tool/install_ios.sh BOX_SIM_URL=http://10.0.0.5:8080
+#
+# `make run PHONE=iphone` (Makefile) picks the config and defines for you.
 #
 # Needs omarchy-apple-dev with flutter/setup.sh run once per Flutter version
 # (OMARCHY_APPLE_DEV, default ~/omarchy-apple-dev). Close the app on the phone
@@ -12,8 +16,10 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 build=${OMARCHY_APPLE_DEV:-$HOME/omarchy-apple-dev}/flutter/build.sh
+config=${CONFIG:-$root/config/supabase_live.json}
 install=--install
-[ "${1:-}" = --no-install ] && install=
+if [ "${1:-}" = --no-install ]; then install=; shift; fi
+[ -f "$config" ] || { echo "Missing $config (sandbox/server.sh up writes the local ones)" >&2; exit 1; }
 
 # The Linux builder resolves its engine files relative to the Flutter SDK.
 # A mise shim resolves to mise itself, so pass through the actual executable.
@@ -29,7 +35,8 @@ mapfile -t defines < <(python3 -c '
 import json, sys
 for k, v in json.load(open(sys.argv[1])).items():
     if v: print(f"{k}={v}")
-' "$root/config/supabase_live.json")
+' "$config")
+defines+=("$@")
 
 if [ -n "$install" ]; then
   # xtool's automatic signing does not provision the NFC Tag Reading entitlement.

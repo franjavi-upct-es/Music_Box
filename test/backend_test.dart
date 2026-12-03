@@ -358,6 +358,47 @@ void main() {
         expect(c.read(pairingProvider).phase, PairingPhase.done);
       },
     );
+
+    Future<({FakeRemoteBackend backend, _RecordingProvisioning ble})> pairAgain(
+      FoundBox box,
+    ) async {
+      final backend = FakeRemoteBackend(snapshot: sampleSnapshot(now));
+      final ble = _RecordingProvisioning();
+      final c = remote(
+        backend,
+        extra: [provisioningServiceProvider.overrideWithValue(ble)],
+      );
+      await c.read(remoteSyncProvider.notifier).load();
+      final sub = c.listen(pairingProvider, (_, _) {});
+      addTearDown(sub.close);
+      final pairing = c.read(pairingProvider.notifier);
+      pairing.allowBluetoothAndScan();
+      await settle();
+      await pairing.select(box, reconfigure: true);
+      await pairing.confirmPressed();
+      pairing.connectWifi(ssid: 'Casa', password: 'long-enough');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(c.read(pairingProvider).phase, PairingPhase.done);
+      return (backend: backend, ble: ble);
+    }
+
+    test('"Pair again" on a box that still has its credentials only changes '
+        'the Wi-Fi', () async {
+      final r = await pairAgain(
+        const FoundBox(id: 'b', serial: 'MB-4F21', signal: 1, claimed: true),
+      );
+      expect(r.backend.claimed, isNull);
+      expect(r.ble.cloud, isNull);
+    });
+
+    test('"Pair again" on a factory-reset box links it again and hands it a '
+        'new secret', () async {
+      final r = await pairAgain(
+        const FoundBox(id: 'b', serial: 'MB-4F21', signal: 1),
+      );
+      expect(r.backend.claimed, (serial: 'MB-4F21', claimCode: 'CLAIM-1234'));
+      expect(r.ble.cloud?.deviceSecret, 'secret-64');
+    });
   });
 
   group('Recorder', () {

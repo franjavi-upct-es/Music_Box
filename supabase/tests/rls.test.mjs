@@ -18,7 +18,8 @@ const SUPABASE_STUBS = `
   create role authenticated nologin;
   create role service_role nologin bypassrls;
   create schema auth;
-  create table auth.users (id uuid primary key, email text);
+  create table auth.users (id uuid primary key, email text, created_at timestamptz default now(),
+    raw_user_meta_data jsonb not null default '{}');
   create function auth.uid() returns uuid language sql stable as $$
     select nullif(current_setting('request.jwt.claims', true)::jsonb ->> 'sub', '')::uuid $$;
   grant usage on schema auth to anon, authenticated;
@@ -52,6 +53,7 @@ const users = {
   javier: "00000000-0000-0000-0000-00000000000b",
   rosa: "00000000-0000-0000-0000-00000000000c",
   stranger: "00000000-0000-0000-0000-00000000000d",
+  neighbour: "00000000-0000-0000-0000-00000000000e", // administrator of another family
 };
 for (const [name, id] of Object.entries(users)) {
   await db.query("insert into auth.users (id, email) values ($1, $2)", [
@@ -154,12 +156,15 @@ await test("admin claims a box with the factory code and gets its secret once", 
   assert.ok(stored.ok);
 });
 
-await test("a box cannot be claimed twice, nor with a wrong code, nor by a non-admin", async () => {
+await test("a box cannot be claimed by another family, nor with a wrong code, nor by a non-admin", async () => {
+  const { r: other } = await as("neighbour", () =>
+    one(`select create_family('Neighbour', 'Son', 'Pepe') as r`),
+  );
   await fails(
-    as("anna", () =>
+    as("neighbour", () =>
       one(`select claim_device($1, 'MB-4F21', 'CLAIM-1234', $2, 'x')`, [
-        familyId,
-        profileId,
+        other.family_id,
+        other.profile_id,
       ]),
     ),
     /already_claimed/,
@@ -193,6 +198,53 @@ await test("nobody can read secrets or the factory registry", async () => {
     as("anna", () => all("select * from device_registry")),
     /permission denied/,
   );
+});
+
+await test("every login gets its own account row, private to its owner", async () => {
+  // Created by the trigger on auth.users (sign-up), name from the metadata.
+  const id = "00000000-0000-0000-0000-0000000000e1";
+  await db.query(
+    `insert into auth.users (id, email, raw_user_meta_data) values ($1, 'demo@example.com', '{"display_name":"Demo Person"}')`,
+    [id],
+  );
+  const created = await one("select * from accounts where user_id = $1", [id]);
+  assert.equal(created.email, "demo@example.com");
+  assert.equal(created.display_name, "Demo Person");
+  // Without a name: the part of the email before the @.
+  assert.equal(
+    (await one("select display_name from accounts where user_id = $1", [users.anna])).display_name,
+    "anna",
+  );
+
+  const seen = await as("anna", () => all("select user_id from accounts"));
+  assert.deepEqual(seen.map((r) => r.user_id), [users.anna]);
+  await fails(as(null, () => all("select * from accounts")), /permission denied/);
+
+  await as("anna", () =>
+    one("update accounts set display_name = 'Anna M.' where user_id = $1", [users.anna]),
+  );
+  assert.equal(
+    (await one("select display_name from accounts where user_id = $1", [users.anna])).display_name,
+    "Anna M.",
+  );
+  // Someone else's row: invisible, so nothing changes.
+  await as("anna", () =>
+    one("update accounts set display_name = 'x' where user_id = $1", [users.javier]),
+  );
+  assert.equal(
+    (await one("select display_name from accounts where user_id = $1", [users.javier])).display_name,
+    "javier",
+  );
+  await fails(as("anna", () => one("update accounts set email = 'x@y.z'")), /permission denied/);
+  await fails(
+    as("stranger", () =>
+      one("insert into accounts (user_id, email) values ($1, 'x@y.z')", [users.stranger]),
+    ),
+    /permission denied/,
+  );
+  // Deleting the login deletes its account row.
+  await db.query("delete from auth.users where id = $1", [id]);
+  assert.equal(await one("select 1 from accounts where user_id = $1", [id]), undefined);
 });
 
 await test("outsiders see nothing of the family", async () => {
@@ -794,6 +846,62 @@ await test("voice messages are removed 24 h after they're played, unless a card 
     ])
   ).map((m) => m.id);
   assert.deepEqual(left.sort(), [recent, unplayed, linked, onCard].sort());
+});
+
+await test("after a factory reset the owning family re-links the box: new secret, lost content sent again", async () => {
+  // Content the wiped box had: a delivered (unplayed) message, a played one,
+  // and a library file stored on it.
+  const [delivered, played] = await Promise.all(
+    ["delivered", "played"].map(async (status) =>
+      (
+        await one(
+          `insert into messages (family_id, device_id, sender_id, sender_name, title, duration_ms, audio_path, status)
+           values ($1, $2, $3, 'Anna', $4, 1000, 'x.m4a', $5::delivery_status) returning id`,
+          [familyId, deviceId, users.anna, `was ${status}`, status],
+        )
+      ).id,
+    ),
+  );
+  const { id: audio } = await one(
+    `insert into audio_items (family_id, title, category, audio_path, duration_ms, added_by)
+     values ($1, 'Relink song', 'music', 'relink.mp3', 1000, $2) returning id`,
+    [familyId, users.anna],
+  );
+  await one(`insert into device_audio (device_id, audio_id, state, progress) values ($1, $2, 'on_device', 1)`, [
+    deviceId,
+    audio,
+  ]);
+  await one(`update devices set name = 'Renamed box' where id = $1`, [deviceId]);
+
+  await fails(
+    as("javier", () => one(`select claim_device($1, 'MB-4F21', 'CLAIM-1234', $2, 'x')`, [familyId, profileId])),
+    /forbidden/,
+  );
+  await fails(
+    as("anna", () => one(`select claim_device($1, 'MB-4F21', 'WRONG', $2, 'x')`, [familyId, profileId])),
+    /invalid_claim_code/,
+  );
+  const { r } = await as("anna", () =>
+    one(`select claim_device($1, 'MB-4F21', 'CLAIM-1234', $2, 'ignored', '', 'New_Wifi') as r`, [
+      familyId,
+      profileId,
+    ]),
+  );
+  assert.equal(r.device_id, deviceId, "same box, same id");
+  assert.equal(r.relinked, true);
+  assert.notEqual(r.device_secret, secret);
+
+  await fails(asBox(() => one("select device_sync('MB-4F21', $1)", [secret])), /invalid_device_credentials/);
+  const { s } = await asBox(() => one("select device_sync('MB-4F21', $1) as s", [r.device_secret]));
+  assert.equal(s.device.name, "Renamed box", "the family's name is kept");
+  assert.ok(s.messages.some((m) => m.id === delivered), "the unplayed message is sent again");
+  assert.ok(!s.messages.some((m) => m.id === played));
+  assert.ok(s.downloads.some((d) => d.audio_id === audio), "library audio is downloaded again");
+  const dev = await one("select wifi_name, (select count(*) from dial_positions where device_id = $1)::int as dial from devices where id = $1", [deviceId]);
+  assert.deepEqual(dev, { wifi_name: "New_Wifi", dial: 4 });
+  const statuses = await all("select status from messages where id = any($1) order by status", [[delivered, played]]);
+  assert.deepEqual(statuses.map((m) => m.status), ["pending", "played"]);
+  secret = r.device_secret;
 });
 
 console.log(`\n${passed} passed${process.exitCode ? ", some FAILED" : ""}`);

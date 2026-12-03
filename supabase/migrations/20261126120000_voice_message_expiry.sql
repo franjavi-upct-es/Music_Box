@@ -18,10 +18,12 @@ alter table public.box_settings drop column tidy_played;
 
 create index messages_played_idx on public.messages (device_id, played_at)
 where
-    status = 'played';
+status = 'played';
 
 -- Deletes the box's expired voice messages; returns their audio paths.
-create function public.device_purge_expired_messages(p_serial text, p_secret text) returns text[]
+create function public.device_purge_expired_messages(
+    p_serial text, p_secret text
+) returns text[]
 language plpgsql security definer set search_path = public as $$
 declare
   dev uuid := public.device_auth(p_serial, p_secret);
@@ -43,8 +45,10 @@ end $$;
 
 -- Box API: only the Edge Function (service role), like device_sync.
 revoke
-execute on function public.device_purge_expired_messages (text, text)
+execute on function public.device_purge_expired_messages(text, text)
 from public, anon, authenticated;
 
 grant
-execute on function public.device_purge_expired_messages (text, text) to service_role;
+execute on function public.device_purge_expired_messages(
+    text, text
+) to service_role;

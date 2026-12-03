@@ -39,7 +39,8 @@ type Card = { id: string; content_kind: string | null; content_ref: string | nul
 type BoxEvent = Record<string, unknown> & { type: string };
 
 type State = {
-  cloud: { apiUrl: string; secret: string } | null;
+  // fromApp: the address exactly as the app sent it (a real box would use it).
+  cloud: { apiUrl: string; secret: string; fromApp?: string } | null;
   wifi: string | null;
   settings: Record<string, unknown> | null;
   dial: unknown[]; routines: unknown[]; cards: Card[];
@@ -229,7 +230,8 @@ async function provision(req: { ssid?: string; password?: string; api_url?: stri
   S.wifi = req.ssid;
   if (req.api_url && req.secret) {
     if (req.serial && req.serial !== SERIAL) { provStatus = PROV.rejected; return; }
-    S.cloud = { apiUrl: rewrite(req.api_url), secret: req.secret };
+    S.cloud = { apiUrl: rewrite(req.api_url), secret: req.secret, fromApp: req.api_url };
+    say(`server address from the app: ${req.api_url}`);
     provStatus = PROV.firstSync;
     await sync();
     if (!lastSync?.ok) { provStatus = lastSync?.error?.includes("invalid_device_credentials") ? PROV.rejected : PROV.noInternet; return; }
@@ -247,7 +249,7 @@ const json = (body: unknown, status = 200) => Response.json(body, { status, head
 
 function snapshot() {
   return {
-    serial: SERIAL, fw: FW, wifi: S.wifi, cloud: S.cloud ? { api_url: S.cloud.apiUrl } : null,
+    serial: SERIAL, fw: FW, wifi: S.wifi, cloud: S.cloud ? { api_url: S.cloud.apiUrl, from_app: S.cloud.fromApp ?? null } : null,
     pairing: { active: inPairing(), confirmed: pairingConfirmed, seconds_left: Math.max(0, Math.round((pairingUntil - Date.now()) / 1000)) },
     provision_status: provStatus, last_sync: lastSync, queued_events: S.queue.length,
     player: player ? { kind: player.kind, id: player.id, title: player.title, paused: player.paused } : null,

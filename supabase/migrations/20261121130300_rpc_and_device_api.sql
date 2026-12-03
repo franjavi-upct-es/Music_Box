@@ -219,11 +219,11 @@ end $$;
 revoke execute on all functions in schema public from public, anon;
 
 grant
-execute on function public.device_sync (text, text) to anon,
+execute on function public.device_sync(text, text) to anon,
 authenticated;
 
 grant
-execute on function public.device_report (text, text, jsonb) to anon,
+execute on function public.device_report(text, text, jsonb) to anon,
 authenticated;
 
 grant execute on function
@@ -242,7 +242,7 @@ public.rule_for(public.member_role, public.permission_action)
 to authenticated;
 
 revoke
-execute on function public.device_auth (text, text)
+execute on function public.device_auth(text, text)
 from authenticated;
 
 -- Realtime: the app listens for status changes (only on Supabase).

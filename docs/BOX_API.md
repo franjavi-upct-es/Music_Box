@@ -80,6 +80,14 @@ For local Wi-Fi setup or a Wi-Fi change on an already linked box, the app sends 
 4. Read `wifi_scan` → the user picks a network → write `provision` → follow
    `status` until `5`.
 
+**Re-linking after a factory reset.** A reset wipes the secret and the audio;
+the box then advertises bit 0 = `0` again. The app runs the same sequence,
+including `claim_device` and the full `provision` message: the server
+recognises the serial as one of the caller's family's boxes, issues a **new**
+secret (the old one stops working) and returns `"relinked": true`. Unplayed
+messages and library downloads come back in the next `device-sync`. A box that
+still has its credentials (bit 0 = `1`) only gets `ssid` + `password`.
+
 ## 3. Server synchronisation
 
 ### 3.1 Single endpoint

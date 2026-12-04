@@ -62,6 +62,13 @@ help:
 	|    make box-reset     factory reset (the app re-links it with "Pair again")
 	|    make box-state     what the box knows right now
 	|
+	|  Demo for visitors (browser, sample data, no access to the server)
+	|    make demo          clickable screens demo on port 8091 + QR code for its devtunnels link
+	|    make demo-app      the same, with the real Flutter app built for the web (sample data)
+	|    make demo LAN=1    …QR code for this laptop's Wi-Fi address instead
+	|    make demo TUNNEL=1 …through a temporary cloudflared link instead
+	|    make demo DEMO_URL=https://…   QR code for another address
+	|
 	|  Checks
 	|    make doctor        server, network, connected phones
 	|    make test          analyzer + Flutter tests + database tests
@@ -239,6 +246,22 @@ firewall:
 	sudo env BLOCK_PORTS="$$block" sandbox/lan-firewall.sh apply
 firewall-off:
 	sudo sandbox/lan-firewall.sh remove
+
+# -------------------------------------------------------------------- demo --
+# The design's screens in a phone shell (demo/, from demo/design.html), or
+# with demo-app the Flutter app with sample data. Served read-only, with a
+# QR code (build/demo_qr.png); neither contacts the server: tool/demo.sh.
+# DEMO_URL is the forwarded address of DEMO_PORT (VS Code → Ports). Its
+# visibility must be Public, or visitors are asked to sign in.
+DEMO_PORT ?= 8091
+DEMO_URL ?= https://d43qzvw7-8091.eun1.devtunnels.ms/
+.PHONY: demo demo-app
+demo:
+	url="$(DEMO_URL)"
+	[[ "$${LAN:-}" == 1 || "$${TUNNEL:-}" == 1 ]] && url=
+	DEMO_PORT=$(DEMO_PORT) DEMO_URL="$$url" tool/demo.sh
+demo-app:
+	$(MAKE) demo APP=flutter
 
 # ------------------------------------------------------------------ checks --
 .PHONY: doctor test test-live e2e

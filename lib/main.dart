@@ -23,6 +23,15 @@ Future<void> main() async {
 /// family, otherwise Welcome, where people sign in or create an account with
 /// email and password. Builds without a server open the local workspace.
 Future<ProviderContainer> _openWorkspace() async {
+  if (AppConfig.demo) {
+    // Sample family, fake Bluetooth/NFC/microphone, kept in memory only.
+    return ProviderContainer(
+      overrides: [
+        useSampleDataProvider.overrideWithValue(true),
+        initialOnboardedProvider.overrideWithValue(true),
+      ],
+    );
+  }
   if (AppConfig.hasBackend) {
     await Supabase.initialize(url: AppConfig.supabaseUrl, publishableKey: AppConfig.supabaseKey);
     final backend = SupabaseBackend(Supabase.instance.client);
@@ -68,7 +77,52 @@ class MusicBoxApp extends ConsumerWidget {
       routerConfig: ref.watch(routerProvider),
       // Follows the phone's text size (iOS Dynamic Type, Android font size) up
       // to 200 %, the largest size test/layout_test.dart checks every screen at.
-      builder: (context, child) => MediaQuery.withClampedTextScaling(maxScaleFactor: 2, child: child!),
+      builder: (context, child) {
+        final app = MediaQuery.withClampedTextScaling(maxScaleFactor: 2, child: child!);
+        return AppConfig.demo ? _DemoFrame(child: app) : app;
+      },
+    );
+  }
+}
+
+/// The demo build: a phone-width column on wide (desktop) browsers and a
+/// strip saying that it is a demo with sample data.
+class _DemoFrame extends StatelessWidget {
+  const _DemoFrame({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ColoredBox(
+      color: scheme.surfaceContainerHighest,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Material(
+                color: scheme.inverseSurface,
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                    child: Text(
+                      'Demo · sample data, nothing is saved',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(color: scheme.onInverseSurface),
+                    ),
+                  ),
+                ),
+              ),
+              // The strip already takes the top inset (notch, status bar).
+              Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: child)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

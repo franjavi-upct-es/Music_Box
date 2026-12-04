@@ -16,7 +16,12 @@ abstract final class AppConfig {
     defaultValue: String.fromEnvironment('SUPABASE_ANON_KEY'),
   );
 
-  static bool get hasBackend => supabaseUrl.isNotEmpty && supabaseKey.isNotEmpty;
+  static bool get hasBackend => !demo && supabaseUrl.isNotEmpty && supabaseKey.isNotEmpty;
+
+  /// `--dart-define=DEMO=true` (`make demo`): a public walkthrough with sample
+  /// data and simulated hardware. It never contacts a server, even if one is
+  /// configured, and nothing is saved: reloading the page starts over.
+  static const demo = bool.fromEnvironment('DEMO');
 
   /// The server address as the box sees it, sent to the box during setup.
   /// Usually the same as [supabaseUrl], but not when the phone reaches the

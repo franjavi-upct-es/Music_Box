@@ -24,6 +24,12 @@ make which PHONE=… BOX=…                      # what it would use, without r
 make test                                     # analyzer + Flutter + database tests
 make down                                     # shut the server down, data is kept
 
+# Demo for visitors + QR code (build/demo_qr.png). Static files only: it never
+# contacts the server, and each visitor's copy lives in their browser.
+make demo                                     # clickable design screens (demo/design.html), port 8091
+make demo-app                                 # the Flutter app built for the web, with sample data
+make demo LAN=1                               # QR for this laptop's Wi-Fi address instead of the devtunnels link
+
 # To reopen a stored Supabase session:
 flutter run --dart-define=SUPABASE_URL=https://<ref>.supabase.co \
             --dart-define=SUPABASE_PUBLISHABLE_KEY=<key>

@@ -45,6 +45,9 @@ cd supabase/tests && npm install && npm test
 supabase functions deploy device-sync --no-verify-jwt   # the box uses serial + secret, not a JWT
 supabase functions deploy send-invitation
 supabase secrets set APP_INVITE_URL=musicbox://app/join
+# Optional: the address boxes reach the server at, if a proxy in front of it
+# hides it (device-sync builds the audio download links from it).
+# supabase secrets set PUBLIC_SUPABASE_URL=https://music.example.org
 ```
 
 ## 4. Authentication settings (dashboard → Authentication)

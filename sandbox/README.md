@@ -131,8 +131,10 @@ On a real phone, use the computer's LAN address instead of `10.0.2.2`
 1. Create an account (no email confirmation locally) and the profile. With
    `sandbox/server.sh up`, add `--dart-define-from-file=config/supabase_emulator.json`
    (it also sets `BOX_SERVER_URL`, the address the box is given).
-2. On the box page (`:8080`), press **Hold Stop 3 s**. "Connect a box" finds
-   `Music Box MB-4F21`; press **Play** on the box page when the app asks.
+2. On the box page (`:8080`), press **Hold Stop 3 s** (the virtual box's
+   stand-in for the real box's two outer buttons). "Connect a box" finds
+   `Music Box MB-4F21`; press **Play** (or Stop) on the box page when the app
+   asks you to press a button on the box.
 3. Pick a Wi-Fi network and type any password of 8+ characters (shorter ones
    simulate a wrong password).
 4. Record and send a message: it appears on the box page, the app shows
@@ -148,7 +150,8 @@ builds allow plain HTTP for this; release builds don't.
 ## Useful
 
 - **Box page** buttons: Play, Stop, Hold Stop (pairing), Sync now, Factory
-  reset. `GET /state` returns everything the box holds.
+  reset. `GET /state` returns everything the box holds. `STORAGE_TOTAL_BYTES`
+  sets the virtual box's storage (default 8 GiB).
 - **Logs:** `docker compose -f sandbox/compose.yaml logs -f box` · Edge
   Function: `docker logs -f supabase_edge_runtime_music-box`.
 - **Start over:** factory reset on the box page, and in Studio delete the row

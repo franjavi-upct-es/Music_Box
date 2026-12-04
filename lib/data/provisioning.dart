@@ -78,13 +78,13 @@ class ProvisioningException implements Exception {
 }
 
 abstract class ProvisioningService {
-  /// Emits the boxes in pairing mode (hold Stop 3 s) as they are discovered.
+  /// Emits the boxes in pairing mode (two outer buttons held 3 s) as they are discovered.
   Stream<List<FoundBox>> scan();
 
   /// Opens the encrypted BLE session with [box].
   Future<void> connect(FoundBox box);
 
-  /// Completes when the person presses Play on the box (physical confirmation).
+  /// Completes when the person presses a button on the box (physical confirmation).
   Future<void> waitForPhysicalConfirmation();
 
   /// Serial and claim code, readable only after the physical confirmation.

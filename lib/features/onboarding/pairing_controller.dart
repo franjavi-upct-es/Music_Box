@@ -15,7 +15,7 @@ enum PairingPhase {
   permission, // 1. ask for Bluetooth
   scanning, // 2–3. box in pairing mode, app searches
   connecting, // 4–5. user picked a box, BLE session
-  confirm, // physical confirmation: press Play on the box
+  confirm, // physical confirmation: press a button on the box
   confirming,
   wifi, // 6. choose network + password
   provisioning, // 6–8. send credentials, join Wi-Fi, register

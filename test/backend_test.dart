@@ -218,6 +218,39 @@ void main() {
       },
     );
 
+    test('removing a box asks the server, then the box and its messages are gone', () async {
+      final backend = FakeRemoteBackend(snapshot: sampleSnapshot(now));
+      final c = remote(backend);
+      await c.read(remoteSyncProvider.notifier).load();
+      expect(c.read(currentDeviceProvider).id, 'dev-1');
+      expect(c.read(messagesProvider), isNotEmpty);
+
+      await c.read(devicesProvider.notifier).remove('dev-1');
+      expect(backend.removedDevices, ['dev-1']);
+      expect(c.read(devicesProvider), isEmpty);
+
+      await c.read(remoteSyncProvider.notifier).load(); // as the screen does
+      expect(c.read(currentDeviceProvider).id, ''); // "Connect a box"
+      expect(c.read(messagesProvider), isEmpty);
+    });
+
+    test('messages and boxes deleted on the server disappear live', () async {
+      final backend = FakeRemoteBackend(snapshot: sampleSnapshot(now));
+      final c = remote(backend);
+      await c.read(remoteSyncProvider.notifier).load();
+      final msg = c.read(messagesProvider).single;
+
+      backend.changes.add(MessageRemoved(msg.id)); // deleted, or expired
+      await settle();
+      expect(c.read(messagesProvider), isEmpty);
+      backend.changes.add(const MessageRemoved('not-ours')); // other families' deletes carry only an id
+      await settle();
+
+      backend.changes.add(const DeviceRemoved('dev-1')); // removed from another phone
+      await settle();
+      expect(c.read(devicesProvider), isEmpty);
+    });
+
     test('a new account without a family goes on to onboarding', () async {
       final c = remote(FakeRemoteBackend());
       expect(await c.read(remoteSyncProvider.notifier).load(), isFalse);

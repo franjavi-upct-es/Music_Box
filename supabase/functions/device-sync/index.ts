@@ -12,6 +12,11 @@
 //
 // The box never holds a JWT: serial + secret are checked by the SQL functions.
 // See docs/BOX_API.md for the full contract.
+//
+// Signed URLs point at the address the box itself used to reach this
+// function (the gateway's X-Forwarded-* headers), or at PUBLIC_SUPABASE_URL
+// when that secret is set. Storage signs them with SUPABASE_URL, which inside
+// the stack is the internal gateway (http://kong:8000): no box can reach it.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -27,8 +32,29 @@ const admin = createClient(
 
 type WithAudio = { audio_path?: string | null; audio_url?: string | null };
 
+/** The origin the box reached the server at, e.g. http://192.168.1.20:54321. */
+function publicOrigin(req: Request): string | null {
+    const fixed = Deno.env.get("PUBLIC_SUPABASE_URL");
+    if (fixed) return new URL(fixed).origin;
+    const host = req.headers.get("x-forwarded-host");
+    if (!host) return null;
+    const proto = req.headers.get("x-forwarded-proto")?.split(",")[0].trim() || "http";
+    const port = req.headers.get("x-forwarded-port")?.split(",")[0].trim();
+    const defaultPort = port === (proto === "https" ? "443" : "80");
+    const withPort = port && !defaultPort && !host.includes(":");
+    return `${proto}://${host}${withPort ? `:${port}` : ""}`;
+}
+
+/** The same URL on another origin (path and query kept). */
+function withOrigin(url: string | null, origin: string | null): string | null {
+    if (!url || !origin) return url;
+    const u = new URL(url);
+    return origin + u.pathname + u.search;
+}
+
 async function sign<T extends WithAudio>(
     items: T[] | null | undefined,
+    origin: string | null,
 ): Promise<T[]> {
     if (!items?.length) return [];
     return Promise.all(
@@ -37,7 +63,7 @@ async function sign<T extends WithAudio>(
             const { data } = await admin.storage
                 .from("audio")
                 .createSignedUrl(item.audio_path, SIGNED_URL_TTL_SECONDS);
-            return { ...item, audio_url: data?.signedUrl ?? null };
+            return { ...item, audio_url: withOrigin(data?.signedUrl ?? null, origin) };
         }),
     );
 }
@@ -95,11 +121,12 @@ Deno.serve(async (req) => {
         messages?: WithAudio[];
         downloads?: WithAudio[];
     };
+    const origin = publicOrigin(req);
     return Response.json({
         ...payload,
         report,
-        messages: await sign(payload.messages),
-        downloads: await sign(payload.downloads),
+        messages: await sign(payload.messages, origin),
+        downloads: await sign(payload.downloads, origin),
     });
 });
 

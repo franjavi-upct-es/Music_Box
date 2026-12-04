@@ -52,7 +52,7 @@ class SimBoxProvisioningService implements ProvisioningService {
   @override
   Future<void> connect(FoundBox box) async {
     final (code, _) = await _get('ble/advert');
-    if (code != 200) throw const ProvisioningException('The box left pairing mode. Hold Stop for 3 seconds.');
+    if (code != 200) throw const ProvisioningException('The box left pairing mode. Hold its two outer buttons for 3 seconds.');
   }
 
   @override
@@ -67,7 +67,7 @@ class SimBoxProvisioningService implements ProvisioningService {
   @override
   Future<BoxIdentity> readIdentity() async {
     final (code, body) = await _get('ble/identity');
-    if (code != 200) throw const ProvisioningException('Press Play on the box first.');
+    if (code != 200) throw const ProvisioningException('Press a button on the box first.');
     final json = body as Map<String, dynamic>;
     return BoxIdentity(
       serial: json['serial'] as String,

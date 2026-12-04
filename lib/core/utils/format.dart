@@ -65,4 +65,14 @@ abstract final class Fmt {
   }
 
   static String gb(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+
+  /// A storage size given in GB, with its unit: "8 GB", "2.1 GB", "1.8 MB".
+  /// The ESP32 box has about 2 MB for audio, which "0.0 GB" would hide.
+  static String storage(double gigabytes) {
+    if (gigabytes >= 1) return '${gb(gigabytes)} GB';
+    final mb = gigabytes * 1000;
+    if (mb >= 10) return '${mb.round()} MB';
+    if (mb <= 0) return '0 MB';
+    return '${mb.toStringAsFixed(1)} MB';
+  }
 }

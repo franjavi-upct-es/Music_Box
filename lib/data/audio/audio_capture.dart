@@ -1,6 +1,7 @@
 // Microphone access for recording messages and memories. The real
 // implementation uses the `record` package (AAC in .m4a on phones, Opus on
-// the web); the fake one simulates input levels for tests.
+// the web, repackaged as Ogg before upload: recording_format.dart); the fake
+// one simulates input levels for tests.
 
 import 'dart:async';
 import 'dart:math' as math;

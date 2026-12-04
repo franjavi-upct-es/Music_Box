@@ -68,7 +68,7 @@ class DeviceStatusCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(child: Text('Storage on the box', style: meta)),
-                Text('${Fmt.gb(device.storageUsedGb)} of ${Fmt.gb(device.storageTotalGb)} GB', style: meta),
+                Text('${Fmt.storage(device.storageUsedGb)} of ${Fmt.storage(device.storageTotalGb)}', style: meta),
               ],
             ),
             const SizedBox(height: AppSpacing.s),

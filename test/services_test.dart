@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:music_box/core/router/app_router.dart';
+import 'package:music_box/core/utils/format.dart';
 import 'package:music_box/data/audio/audio_file_picker.dart';
 import 'package:music_box/data/audio/picked_audio.dart';
 import 'package:music_box/data/backend/backend.dart';
@@ -92,6 +93,17 @@ void main() {
       expect(normalizeUid('04a35'), isNull, reason: 'odd length');
       expect(normalizeUid('04a3'), isNull, reason: 'too short');
       expect(normalizeUid('hello'), isNull);
+    });
+  });
+
+  group('Box storage', () {
+    test('sizes keep their unit, so the ESP32\'s 2 MB isn\'t shown as 0.0 GB', () {
+      expect(Fmt.storage(8), '8 GB');
+      expect(Fmt.storage(2.1), '2.1 GB');
+      expect(Fmt.storage(1966080 / 1e9), '2.0 MB'); // the ESP32's audio partition
+      expect(Fmt.storage(1800000 / 1e9), '1.8 MB');
+      expect(Fmt.storage(0.25), '250 MB');
+      expect(Fmt.storage(0), '0 MB');
     });
   });
 

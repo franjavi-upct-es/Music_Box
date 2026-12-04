@@ -131,6 +131,20 @@ class DevicesStore extends Notifier<List<MusicBoxDevice>> {
     ref.remote((b) => b.renameDevice(id, name));
   }
 
+  /// Removes the box from the family. Waits for the server (unlike most
+  /// changes) so the screen can show why it refused.
+  Future<void> remove(String id) async {
+    if (ref.isRemote) await ref.read(backendProvider).removeDevice(id);
+    if (ref.mounted) removeLocal(id);
+  }
+
+  /// A box removed on the server (by this phone or another one).
+  /// Forgets a box (removed on the server). Ids it doesn't hold are ignored:
+  /// realtime sends every family's deletions.
+  void removeLocal(String id) {
+    if (state.any((d) => d.id == id)) state = [for (final d in state) if (d.id != id) d];
+  }
+
   void markSynced(String id) {
     final now = ref.read(clockProvider)();
     state = [
@@ -216,6 +230,12 @@ class MessagesStore extends Notifier<List<FamilyMessage>> {
 
   /// A change from the server (status updates reported by the box).
   void apply(FamilyMessage m) => _upsert(m);
+
+  /// Forgets a message (deleted or expired on the server). Ids it doesn't
+  /// hold are ignored: realtime sends every family's deletions.
+  void removeLocal(String id) {
+    if (state.any((m) => m.id == id)) state = [for (final m in state) if (m.id != id) m];
+  }
 
   int waitingCountFor(String deviceId) =>
       state.where((m) => m.recipientDeviceId == deviceId && m.status.isWaiting).length;

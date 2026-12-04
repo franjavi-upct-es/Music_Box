@@ -62,6 +62,18 @@ class DeviceChanged extends RemoteChange {
   final MusicBoxDevice device;
 }
 
+/// The family (or the server's 24 h expiry) deleted a message.
+class MessageRemoved extends RemoteChange {
+  const MessageRemoved(this.id);
+  final String id;
+}
+
+/// An administrator removed a box from the family.
+class DeviceRemoved extends RemoteChange {
+  const DeviceRemoved(this.id);
+  final String id;
+}
+
 class CardChanged extends RemoteChange {
   const CardChanged(this.card);
   final NfcCard card;
@@ -158,6 +170,10 @@ abstract class Backend {
 
   // Box ----------------------------------------------------------------------
   Future<void> renameDevice(String deviceId, String name);
+
+  /// Removes the box from the family (administrators only): its settings,
+  /// routines, cards and messages are deleted, and another family can set it up.
+  Future<void> removeDevice(String deviceId);
   Future<void> updateCard(NfcCard card);
 
   /// A card read by the phone (the box gets it on its next sync).
@@ -256,6 +272,9 @@ class LocalBackend extends Backend {
 
   @override
   Future<void> renameDevice(String deviceId, String name) async {}
+
+  @override
+  Future<void> removeDevice(String deviceId) async {}
   @override
   Future<void> updateCard(NfcCard card) async {}
   @override

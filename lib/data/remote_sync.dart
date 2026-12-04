@@ -50,7 +50,9 @@ class RemoteSync extends Notifier<bool> {
 
   void _apply(RemoteChange change) => switch (change) {
     MessageChanged(:final message) => ref.read(messagesProvider.notifier).apply(message),
+    MessageRemoved(:final id) => ref.read(messagesProvider.notifier).removeLocal(id),
     DeviceChanged(:final device) => ref.read(devicesProvider.notifier).apply(device),
+    DeviceRemoved(:final id) => ref.read(devicesProvider.notifier).removeLocal(id),
     CardChanged(:final card) => ref.read(nfcCardsProvider.notifier).apply(card),
     AudioAvailabilityChanged(:final audioId, :final availability, :final progress) =>
       ref.read(libraryProvider.notifier).applyAvailability(audioId, availability, progress),

@@ -142,7 +142,7 @@ class ConnectionScreen extends ConsumerWidget {
                   AppColors.neutralChip,
                   AppColors.inkSoft,
                   'Nearby setup',
-                  'Hold Stop on the box for three seconds until the light blinks blue.',
+                  'Hold the two outer buttons on the box together for 3 seconds, until the lights chase red.',
                 ),
                 ActionRow(
                   icon: Icons.bluetooth_searching_rounded,

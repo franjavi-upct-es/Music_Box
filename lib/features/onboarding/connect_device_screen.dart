@@ -61,7 +61,7 @@ class _ConnectDeviceScreenState extends ConsumerState<ConnectDeviceScreen> {
         [
           const Callout(
             icon: Icons.speaker_outlined,
-            child: Text('Plug in the box, then hold Stop for 3 seconds until the light blinks blue.'),
+            child: Text('Plug in the box, then hold its two outer buttons together for 3 seconds, until the lights chase red.'),
           ),
           const SizedBox(height: AppSpacing.l),
           const InfoNote(
@@ -141,7 +141,7 @@ class _ConnectDeviceScreenState extends ConsumerState<ConnectDeviceScreen> {
           Semantics(
             header: true,
             child: Text(
-              'Press Play on the box',
+              'Press a button on the box',
               textAlign: TextAlign.center,
               style: context.text.headlineSmall?.copyWith(fontSize: 26),
             ),
@@ -149,7 +149,7 @@ class _ConnectDeviceScreenState extends ConsumerState<ConnectDeviceScreen> {
           const SizedBox(height: AppSpacing.m),
           Text(
             s.phase == PairingPhase.confirm && !samples
-                ? 'Tap Start confirmation, then press Play on the box.'
+                ? 'Tap Start confirmation, then press any button on the box.'
                 : 'This confirms you’re next to the box (${s.selected?.serial ?? ''}).',
             textAlign: TextAlign.center,
             style: context.text.bodyMedium,

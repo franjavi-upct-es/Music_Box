@@ -24,7 +24,7 @@ next sync (≤ 60 s) and reports back (Delivered, Played, on the box).
 
 | Job                                                                           | Link                                    | Why                                                                                                                          |
 | ----------------------------------------------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Find the box, prove you're next to it (Play button), read serial + claim code | **Bluetooth LE**                        | Works before the box has any network; physical confirmation stops strangers claiming it                                      |
+| Find the box, prove you're next to it (a button press), read serial + claim code | **Bluetooth LE**                        | Works before the box has any network; physical confirmation stops strangers claiming it                                      |
 | Give the box the Wi-Fi password, server address and its secret                | **Bluetooth LE** (encrypted link)       | Same moment, never travels over the Internet                                                                                 |
 | Change Wi-Fi later / box moved house                                          | **Bluetooth LE**                        | Box has no screen; the phone must be next to it anyway                                                                       |
 | Messages, music, routines, cards, settings, status                            | **Wi-Fi → server**                      | Works from anywhere; files are MB, far beyond Bluetooth's practical ~10–30 KB/s                                              |
@@ -69,7 +69,7 @@ rather than Bluedroid).
    implementation of the contract until then.
 6. **Security of the fallback hotspot.** Its password is fixed (`12345678`) and
    its HTTP API has no login: anyone in range can control the box. Generate a
-   per-box password (printed on the label) and require the Play-button
+   per-box password (printed on the label) and require the button-press
    confirmation before `/api/provision`, as BLE does.
 7. **Clock and time zone.** Routines and quiet hours use the box's local time.
    NTP needs Internet (fine on a hotspot); the time zone is still a pending
@@ -86,8 +86,8 @@ rather than Bluedroid).
     a factory reset (or a re-flash) the box advertises that it has no
     credentials; "Pair again" (or "Connect a box") then claims it again, and
     the server accepts it from an administrator of **the family that owns
-    it**, with the same proof as the first time (claim code after pressing
-    Play). The box keeps its id, name, settings, routines and cards, gets a
+    it**, with the same proof as the first time (claim code after a button
+    press on the box). The box keeps its id, name, settings, routines and cards, gets a
     new secret, and is sent again what it lost: unplayed messages go back to
     *Pending* and library audio is downloaded again
     (`supabase/migrations/…_relink_device.sql`). Another family still gets
@@ -97,7 +97,7 @@ rather than Bluedroid).
 ## 4. Found while running the sandbox (3 Dec 2026)
 
 Full run on the Pixel emulator against the laptop server and the virtual box:
-create account → profile → Connect a box (scan, Play to confirm, Wi-Fi) → box
+create account → profile → Connect a box (scan, a button press to confirm, Wi-Fi) → box
 online in the app → record and send a voice message → Delivered → Play on the
 box → Played.
 

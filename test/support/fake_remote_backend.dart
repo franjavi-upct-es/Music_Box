@@ -93,6 +93,39 @@ class FakeRemoteBackend extends LocalBackend {
     addedCards.add((familyId: familyId, deviceId: deviceId, card: card));
   }
 
+  final removedDevices = <String>[];
+
+  /// Like remove_device: the box and its messages leave the family.
+  @override
+  Future<void> removeDevice(String deviceId) async {
+    calls.add('removeDevice');
+    removedDevices.add(deviceId);
+    final s = snapshot;
+    if (s == null) return;
+    snapshot = FamilySnapshot(
+      familyId: s.familyId,
+      me: s.me,
+      members: s.members,
+      invitations: s.invitations,
+      permissionOverrides: s.permissionOverrides,
+      profiles: s.profiles,
+      devices: [
+        for (final d in s.devices)
+          if (d.id != deviceId) d,
+      ],
+      messages: [
+        for (final m in s.messages)
+          if (m.recipientDeviceId != deviceId) m,
+      ],
+      audio: s.audio,
+      playlists: s.playlists,
+      routines: const [],
+      cards: const [],
+      dial: const [],
+      settings: null,
+    );
+  }
+
   @override
   Future<FamilySnapshot?> loadSnapshot() async {
     calls.add('loadSnapshot');

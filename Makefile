@@ -74,6 +74,7 @@ help:
 	|    make test          analyzer + Flutter tests + database tests
 	|    make test-live     app ↔ running server (accounts, sign-in, errors)
 	|    make e2e           full box journey (removes the box from its family)
+	|    make qa            app ↔ both boxes ↔ server on a separate QA server (faults too; ~10 min)
 	EOF
 
 # ------------------------------------------------------------------- server --
@@ -264,7 +265,7 @@ demo-app:
 	$(MAKE) demo APP=flutter
 
 # ------------------------------------------------------------------ checks --
-.PHONY: doctor test test-live e2e
+.PHONY: doctor test test-live e2e qa
 doctor:
 	echo "== Server"
 	if [[ -f config/supabase_lan.json ]]; then
@@ -295,3 +296,7 @@ e2e: server
 	echo "with its messages and settings."
 	if [[ "$${YES:-}" != 1 ]]; then read -r -p "Continue? [y/N] " ok; [[ "$$ok" == [yY] ]] || exit 1; fi
 	deno run -A sandbox/e2e.ts
+
+# Its own Supabase stack on 56321 (sandbox/qa/README.md): the main server is untouched.
+qa:
+	sandbox/qa/run.sh all

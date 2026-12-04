@@ -17,6 +17,7 @@ import '../../domain/message.dart';
 import '../../domain/routine.dart';
 import '../audio/picked_audio.dart';
 import '../audio/recording_bytes.dart';
+import '../audio/recording_format.dart';
 import 'backend.dart';
 import 'mappers.dart';
 
@@ -87,6 +88,7 @@ class SupabaseBackend extends Backend {
           'This box couldn’t be verified. Restart it and try again.',
         final m when m.contains('already_claimed') =>
           'This box belongs to another family. They need to remove it from their app first.',
+        final m when m.contains('device_not_found') => 'This box was already removed from the family.',
         final m when m.contains('invitation_email_mismatch') =>
           'This invitation was sent to a different email address.',
         final m when m.contains('invitation_not_found') =>
@@ -383,18 +385,17 @@ class SupabaseBackend extends Backend {
               table: 'messages',
               filter: byFamily(),
               callback: (p) {
-                if (p.newRecord.isNotEmpty)
-                  out.add(MessageChanged(Mappers.message(p.newRecord)));
+                if (p.newRecord.isNotEmpty) out.add(MessageChanged(Mappers.message(p.newRecord)));
               },
             )
             .onPostgresChanges(
-              event: PostgresChangeEvent.update,
+              event: PostgresChangeEvent.all,
               schema: 'public',
               table: 'devices',
               filter: byFamily(),
-              callback: (p) => out.add(
-                DeviceChanged(Mappers.device(p.newRecord, now: DateTime.now())),
-              ),
+              callback: (p) {
+                if (p.newRecord.isNotEmpty) out.add(DeviceChanged(Mappers.device(p.newRecord, now: DateTime.now())));
+              },
             )
             .onPostgresChanges(
               event: PostgresChangeEvent.all,
@@ -420,6 +421,27 @@ class SupabaseBackend extends Backend {
                     ((r['progress'] as num?) ?? 0).toDouble(),
                   ),
                 );
+              },
+            )
+            // Deletions: a message deleted by the family or expired (24 h
+            // after it was played), a box removed from the family. Realtime
+            // can't filter deletions or check them against row security (the
+            // row is gone), so these come unfiltered, for every family, with
+            // only the row's id; the stores ignore ids they don't hold.
+            .onPostgresChanges(
+              event: PostgresChangeEvent.delete,
+              schema: 'public',
+              table: 'messages',
+              callback: (p) {
+                if (p.oldRecord['id'] case final String id) out.add(MessageRemoved(id));
+              },
+            )
+            .onPostgresChanges(
+              event: PostgresChangeEvent.delete,
+              schema: 'public',
+              table: 'devices',
+              callback: (p) {
+                if (p.oldRecord['id'] case final String id) out.add(DeviceRemoved(id));
               },
             )
             .subscribe();
@@ -461,15 +483,22 @@ class SupabaseBackend extends Backend {
 
     String? path;
     if (localAudioPath != null) {
+      // Stored in a format the box plays, named after what it really is
+      // (the ESP32 picks its decoder from the extension).
+      final PreparedRecording audio;
+      try {
+        audio = prepareRecording(await readRecording(localAudioPath));
+      } on RecordingFormatException catch (e) {
+        throw BackendException(e.message);
+      }
       path =
-          '$familyId/messages/${DateTime.now().toUtc().microsecondsSinceEpoch}.m4a';
-      final bytes = await readRecording(localAudioPath);
+          '$familyId/messages/${DateTime.now().toUtc().microsecondsSinceEpoch}.${audio.extension}';
       await client.storage
           .from(bucket)
           .uploadBinary(
             path,
-            bytes,
-            fileOptions: const FileOptions(contentType: 'audio/mp4'),
+            audio.bytes,
+            fileOptions: FileOptions(contentType: audio.contentType),
           );
     }
     final saved = await client
@@ -582,6 +611,17 @@ class SupabaseBackend extends Backend {
   Future<void> renameDevice(String deviceId, String name) => _guard(
     () => client.from('devices').update({'name': name}).eq('id', deviceId),
   );
+
+  @override
+  Future<void> removeDevice(String deviceId) => _guard(() async {
+    // The server returns the files of the box's messages: Storage only
+    // deletes through its API. A leftover file is harmless.
+    final paths = await client.rpc('remove_device', params: {'p_device': deviceId}) as List<dynamic>?;
+    final files = [for (final p in paths ?? const <dynamic>[]) p as String];
+    if (files.isNotEmpty) {
+      await client.storage.from(bucket).remove(files).catchError((_) => <FileObject>[]);
+    }
+  });
 
   @override
   Future<void> updateCard(NfcCard card) => _guard(

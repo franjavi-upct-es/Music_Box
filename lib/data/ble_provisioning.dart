@@ -3,8 +3,8 @@
 // GATT contract implemented by the box firmware (full spec in docs/BOX_API.md):
 //
 //   Service   6d750001-6d62-4f78-8000-00805f9b34fb   "Music Box setup"
-//   ├─ 0002  identity   read     JSON {"serial","claim_code","fw"}  (only after Play is pressed)
-//   ├─ 0003  confirm    notify   [0x01] when Play is pressed on the box
+//   ├─ 0002  identity   read     JSON {"serial","claim_code","fw"}  (only after a button is pressed)
+//   ├─ 0003  confirm    notify   [0x01] when a button is pressed on the box
 //   ├─ 0004  wifi_scan  read     JSON [{"ssid","rssi","secure"}]
 //   ├─ 0005  provision  write    JSON {"ssid","password","api_url","serial","secret"} (chunked, 0x04 = end)
 //   └─ 0006  status     notify   [step]: 1 sending · 2 joining · 3 registering · 4 downloading · 5 done
@@ -143,7 +143,7 @@ class BleProvisioningService implements ProvisioningService {
       await c.setNotifyValue(true);
       final received = await confirmed.timeout(
         const Duration(minutes: 2),
-        onTimeout: () => throw const ProvisioningException('No Play press detected. Start confirmation and try again.'),
+        onTimeout: () => throw const ProvisioningException('No button press detected. Start confirmation and try again.'),
       );
       if (!received) throw const ProvisioningException('Bluetooth disconnected before confirmation.');
     } finally {

@@ -19,6 +19,7 @@ import '../../core/widgets/waveform.dart';
 import '../../data/audio/local_audio.dart';
 import '../../data/audio/picked_audio.dart';
 import '../../data/audio/recording_bytes.dart';
+import '../../data/audio/recording_format.dart';
 import '../../data/backend/backend.dart';
 import '../../data/family_store.dart';
 import '../../data/stores.dart';
@@ -61,17 +62,24 @@ class _SaveMemoryScreenState extends ConsumerState<SaveMemoryScreen> with Previe
   /// The recording as a library file. Sample data has no real microphone,
   /// so there is no file and nothing is read.
   Future<PickedAudio> _asFile(RecordedAudio r) async {
-    const name = 'memory.m4a';
     final path = r.path;
     if (path == null) {
       if (ref.read(useSampleDataProvider)) {
-        return PickedAudio(name: name, sizeBytes: 0, readBytes: () async => Uint8List(0));
+        return PickedAudio(name: 'memory.m4a', sizeBytes: 0, readBytes: () async => Uint8List(0));
       }
       throw const BackendException('The recording was lost. Record it again.');
     }
-    final bytes = await readRecording(path);
+    // A browser's WebM recording becomes Ogg, which the box plays; the file
+    // name says what the bytes are.
+    final PreparedRecording audio;
+    try {
+      audio = prepareRecording(await readRecording(path));
+    } on RecordingFormatException catch (e) {
+      throw BackendException(e.message);
+    }
+    final bytes = audio.bytes;
     final file = PickedAudio(
-      name: name,
+      name: 'memory.${audio.extension}',
       sizeBytes: bytes.length,
       readBytes: () async => bytes,
       localPath: kIsWeb ? null : path,

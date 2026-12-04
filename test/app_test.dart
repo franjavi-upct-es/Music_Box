@@ -559,7 +559,7 @@ void main() {
       expect(find.text('Already linked to another family'), findsOneWidget);
       await tester.tap(find.text('Connect'));
       await wait(tester);
-      expect(find.text('Press Play on the box'), findsOneWidget);
+      expect(find.text('Press a button on the box'), findsOneWidget);
       await tester.tap(find.text('I pressed it'));
       await wait(tester);
 

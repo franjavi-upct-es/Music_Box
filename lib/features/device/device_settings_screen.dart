@@ -12,8 +12,12 @@ import '../../core/widgets/device_status_card.dart';
 import '../../core/widgets/surfaces.dart';
 import '../../data/backend/backend.dart';
 import '../../data/box_store.dart';
+import '../../data/family_store.dart';
+import '../../data/remote_sync.dart';
 import '../../data/stores.dart';
 import '../../domain/box.dart';
+import '../../domain/device.dart';
+import '../../domain/family.dart';
 import '../../domain/routine.dart';
 
 /// Box settings (spec §2.7 screen 04). Every change is saved on the box.
@@ -26,6 +30,7 @@ class DeviceSettingsScreen extends ConsumerWidget {
     final s = ref.watch(boxSettingsProvider);
     final device = ref.watch(currentDeviceProvider);
     final store = ref.read(boxSettingsProvider.notifier);
+    final isAdmin = ref.watch(currentMemberProvider).role == MemberRole.administrator;
 
     Future<void> pickQuiet({required bool from}) async {
       final minutes = from ? s.quietFromMinutes : s.quietToMinutes;
@@ -208,12 +213,12 @@ class DeviceSettingsScreen extends ConsumerWidget {
                         children: [
                           Expanded(
                             child: Text(
-                              '${Fmt.gb(device.storageUsedGb)} of ${Fmt.gb(device.storageTotalGb)} GB used',
+                              '${Fmt.storage(device.storageUsedGb)} of ${Fmt.storage(device.storageTotalGb)} used',
                               style: context.text.labelMedium,
                             ),
                           ),
                           Text(
-                            '${Fmt.gb(device.storageTotalGb - device.storageUsedGb)} GB free',
+                            '${Fmt.storage(device.storageTotalGb - device.storageUsedGb)} free',
                             style: context.text.bodySmall,
                           ),
                         ],
@@ -239,9 +244,76 @@ class DeviceSettingsScreen extends ConsumerWidget {
                 onChanged: (v) => store.update((x) => x.copyWith(autoUpdates: v)),
               ),
             ]),
+            if (!local && isAdmin && device.id.isNotEmpty) _RemoveBox(device: device),
           ],
         ),
       ),
     );
   }
+}
+
+/// Removes the box from the family (administrators). Its settings, routines,
+/// cards and messages go; the box forgets the family on its next sync and can
+/// then be set up by anyone.
+class _RemoveBox extends ConsumerStatefulWidget {
+  const _RemoveBox({required this.device});
+  final MusicBoxDevice device;
+
+  @override
+  ConsumerState<_RemoveBox> createState() => _RemoveBoxState();
+}
+
+class _RemoveBoxState extends ConsumerState<_RemoveBox> {
+  bool _busy = false;
+
+  void _toast(String text) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _remove() async {
+    final d = widget.device;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text('Remove ${d.name}?'),
+        content: const Text(
+          'Its settings, routines, cards and messages are deleted. The box forgets this family the next time '
+          'it connects, and can then be set up again. Songs and memories stay in the library.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancel')),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(devicesProvider.notifier).remove(d.id);
+      // Messages, cards, routines and settings of the box went with it.
+      if (ref.read(backendProvider).isRemote) await ref.read(remoteSyncProvider.notifier).load();
+      if (!mounted) return;
+      _toast('${d.name} was removed from the family.');
+      context.go(AppRoutes.home);
+    } on BackendException catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _toast(e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: AppSpacing.xl),
+    child: OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+      onPressed: _busy ? null : _remove,
+      icon: const Icon(Icons.link_off_rounded),
+      label: Text(_busy ? 'Removing…' : 'Remove this box from the family'),
+    ),
+  );
 }

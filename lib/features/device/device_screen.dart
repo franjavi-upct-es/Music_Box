@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -122,6 +123,22 @@ class DeviceScreen extends ConsumerWidget {
                 ),
               ],
             ),
+            // The TEDS Wi-Fi firmware on the local network; a web page can't reach it.
+            if (!kIsWeb) ...[
+              const SizedBox(height: AppSpacing.xl),
+              const GroupLabel('Try the box'),
+              const SizedBox(height: AppSpacing.s),
+              CardList(
+                children: [
+                  NavRow(
+                    icon: Icons.terminal_rounded,
+                    title: 'Box terminal',
+                    meta: 'Type commands: lights, motor, songs',
+                    onTap: () => context.go(AppRoutes.boxTerminal),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),

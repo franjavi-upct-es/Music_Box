@@ -54,6 +54,9 @@ node_modules/
 # Supabase local secrets
 supabase/.env
 
+# ESP32 box Wi-Fi credentials + LAN key (template: box_secrets.example.h)
+arduino/TEDS_MusicBox/box_secrets.h
+
 # Supabase CLI local state (linked project, pooler URL, branch)
 supabase/.temp/
 supabase/.branches/

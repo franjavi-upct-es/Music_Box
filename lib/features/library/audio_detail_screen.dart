@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +16,7 @@ import '../../data/stores.dart';
 import '../../domain/library.dart';
 import 'audio_actions.dart';
 import 'library_widgets.dart';
+import 'lan_music_box.dart';
 
 /// Audio detail (spec §2.3 screen 03). The preview plays on the phone,
 /// never on the box.
@@ -28,6 +30,33 @@ class AudioDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _AudioDetailScreenState extends ConsumerState<AudioDetailScreen> with PreviewPlayback {
+  bool _boxBusy = false;
+
+  Future<void> _boxAction(AudioItem item, {required bool stop}) async {
+    if (_boxBusy) return;
+    setState(() => _boxBusy = true);
+    try {
+      final target = await LanMusicBox.askTarget(context);
+      if (target == null || !mounted) return;
+      if (stop) {
+        await LanMusicBox.stop(target);
+      } else {
+        final path = item.audioPath;
+        if (path == null || !path.toLowerCase().endsWith('.mp3')) {
+          throw Exception('This demo requires a real MP3 file in the library.');
+        }
+        final local = ref.read(standaloneProvider);
+        final backend = ref.read(backendProvider);
+        await LanMusicBox.play(target, path: path, local: local, resolveUrl: () => backend.audioUrl(path));
+      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(stop ? 'Music stop requested.' : 'MP3 transferred; playback requested on Music Box.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Music Box: $e')));
+    } finally {
+      if (mounted) setState(() => _boxBusy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final local = ref.watch(standaloneProvider);
@@ -175,6 +204,20 @@ class _AudioDetailScreenState extends ConsumerState<AudioDetailScreen> with Prev
             const SizedBox(height: AppSpacing.l),
             CardList(
               children: [
+                if (!kIsWeb) ...[
+                  ActionRow(
+                    icon: Icons.play_arrow_rounded,
+                    label: _boxBusy ? 'Communicating with Music Box…' : 'Play on Music Box (Wi-Fi)',
+                    enabled: !_boxBusy,
+                    onTap: () => _boxAction(item, stop: false),
+                  ),
+                  ActionRow(
+                    icon: Icons.stop_rounded,
+                    label: 'Stop Music Box',
+                    enabled: !_boxBusy,
+                    onTap: () => _boxAction(item, stop: true),
+                  ),
+                ],
                 if (!local)
                   ActionRow(
                     icon: Icons.playlist_add_rounded,

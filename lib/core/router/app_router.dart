@@ -25,6 +25,7 @@ import '../../features/onboarding/auth_callback_screen.dart';
 import '../../features/onboarding/setup_done_screen.dart';
 import '../../features/onboarding/sign_in_screen.dart';
 import '../../features/onboarding/welcome_screen.dart';
+import '../../features/device/box_terminal_screen.dart';
 import '../../features/device/connection_screen.dart';
 import '../../features/device/device_screen.dart';
 import '../../features/device/device_settings_screen.dart';
@@ -62,6 +63,7 @@ abstract final class AppRoutes {
   static const deviceSettings = '/more/device/settings';
   static const pairBox = '/pair-box';
   static const connection = '/more/device/connection';
+  static const boxTerminal = '/more/device/terminal';
   static const invite = '/invite';
 
   /// Library upload (full screen), optionally with a preselected category.
@@ -189,6 +191,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                       GoRoute(path: 'dial', builder: (_, _) => const DialScreen()),
                       GoRoute(path: 'settings', builder: (_, _) => const DeviceSettingsScreen()),
                       GoRoute(path: 'connection', builder: (_, _) => const ConnectionScreen()),
+                      // Full screen (no tab bar): the log and the keyboard need the room.
+                      GoRoute(
+                        path: 'terminal',
+                        parentNavigatorKey: _rootKey,
+                        builder: (_, _) => const BoxTerminalScreen(),
+                      ),
                     ],
                   ),
                 ],

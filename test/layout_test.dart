@@ -268,6 +268,7 @@ Future<void> _visitEveryScreen(WidgetTester tester, Future<void> Function(String
   }, ms: 3000);
   c.read(devicesProvider.notifier).toggleOnline('box-maria');
   await _settle(tester, 2000);
+  await visit('box terminal', () => router.go(AppRoutes.boxTerminal));
 
   await at('teardown');
   await tester.pumpWidget(const SizedBox());
